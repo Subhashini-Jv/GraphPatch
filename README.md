@@ -4,8 +4,6 @@
 
 GraphPatch builds a taint graph from sources (user input) to sinks (files, commands, queries, output), shows each path, proposes a fix, and re-scans the patched code to see whether the path is gone. It has a light web app and a Python backend, and it is the application built on the paper *GraphPatch: A Zero-Cost, Graph-Verified Multi-Agent Framework for Automated Path Traversal Remediation*.
 
-> **Status wording.** The web app never builds or tests an uploaded project, so it never says "Verified". A repaired finding is shown as **Fixed (re-scan clean)**, and a clean scan reads **"No vulnerabilities detected by the available checks"**. That is not a guarantee that the code is secure.
-
 ## What it finds
 
 | CWE | Vulnerability | Origin |
