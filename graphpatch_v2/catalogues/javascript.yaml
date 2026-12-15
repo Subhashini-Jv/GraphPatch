@@ -1,0 +1,67 @@
+# GraphPatch language specification: JavaScript / Node.js (tree-sitter front end, graphpatch_v2/polyglot.py).
+# Same four CWEs as Java. A call name with a dot matches a callee ending with it; a bare name matches its last part.
+language: javascript
+parser: tree-sitter-javascript
+extensions: [.js, .jsx, .mjs, .cjs]
+skip_paths: ["/test/", "/tests/", "/__tests__/", ".test.js", ".spec.js", "/.", "/node_modules/", "/dist/", "/build/", ".min.js", "/vendor/", "/bower_components/"]
+sources:
+  untrusted_prefix: {regex: '^(req|request|ctx\.request|ctx)\.(query|body|params|cookies|signedCookies|headers|url|originalUrl|path|files|file)\b|^process\.argv\b|^(window\.)?location\.(hash|search|href)\b|^document\.(cookie|referrer|URL)\b'}
+  untrusted_calls: [prompt]
+  archive_name: {regex: '\.(path|fileName|entryName|name)$'}
+  archive_iterators: [getEntries, entries]
+sinks:
+  CWE-022:
+    calls: [readFile, readFileSync, writeFile, writeFileSync, appendFile, appendFileSync, createReadStream,
+            createWriteStream, unlink, unlinkSync, rm, rmSync, rmdir, rmdirSync, mkdir, mkdirSync, rename, renameSync,
+            readdir, readdirSync, open, openSync, copyFile, copyFileSync, sendFile, download, res.sendFile, res.download]
+    # v3.5: only the path arguments count (0-based). File content (fs.writeFile(path, data)) and options
+    # ({root: ...}) are not paths, and the receiver (res in res.sendFile) is never a path.
+    args: {"*": [0], rename: [0, 1], renameSync: [0, 1], copyFile: [0, 1], copyFileSync: [0, 1]}
+    # v3.5: names that are common methods elsewhere (window.open, xhr.open, modal.open, ...) are file sinks only
+    # when called as a plain function (destructured from fs) or on an fs-like object.
+    receivers:
+      open: {regex: '(^|\.)(fs|fsp|fse|fsExtra|fsPromises|promises)$|require\([''"](node:)?fs(/promises|-extra)?[''"]\)$'}
+      rename: {regex: '(^|\.)(fs|fsp|fse|fsExtra|fsPromises|promises)$|require\([''"](node:)?fs(/promises|-extra)?[''"]\)$'}
+      rm: {regex: '(^|\.)(fs|fsp|fse|fsExtra|fsPromises|promises)$|require\([''"](node:)?fs(/promises|-extra)?[''"]\)$'}
+      mkdir: {regex: '(^|\.)(fs|fsp|fse|fsExtra|fsPromises|promises)$|require\([''"](node:)?fs(/promises|-extra)?[''"]\)$'}
+      download: {regex: '^(res|response)$'}
+  CWE-078:
+    calls: [exec, execSync, spawn, spawnSync, execFile, execFileSync, child_process.exec, shelljs.exec, shell.exec]
+  CWE-079:
+    calls: [res.send, res.write, res.end, response.send, response.write, document.write, document.writeln,
+            insertAdjacentHTML, $.html, html, ctx.body]
+    # assignments to these properties are sinks too (el.innerHTML = x)
+    properties: [innerHTML, outerHTML, srcdoc, ctx.body]
+  CWE-094:
+    calls: [eval, Function, setTimeout, setInterval, vm.runInNewContext, vm.runInThisContext, vm.runInContext,
+            vm.Script, vm.compileFunction, require, import]
+  # SQL injection (extension: not part of the paper's evaluation)
+  CWE-089:
+    calls: [query, execute, run, all, get, each, exec, raw, $queryRawUnsafe, $executeRawUnsafe]
+    args: {"*": [0]}
+    need_receiver: [query, execute, run, all, get, each, exec, raw]
+    receivers:
+      query: {regex: '(?i)(db|pool|conn|client|connection|knex|sequelize|mysql|pg|database|sql)'}
+      execute: {regex: '(?i)(db|pool|conn|client|connection|knex|sequelize|mysql|pg|database|sql)'}
+      run: {regex: '(?i)^(this\.)?(db|database|sqlite\w*|conn\w*|connection)$'}
+      all: {regex: '(?i)^(this\.)?(db|database|sqlite\w*|conn\w*|connection)$'}
+      get: {regex: '(?i)^(this\.)?(db|database|sqlite\w*|conn\w*|connection)$'}
+      each: {regex: '(?i)^(this\.)?(db|database|sqlite\w*|conn\w*|connection)$'}
+      exec: {regex: '(?i)^(this\.)?(db|database|sqlite\w*|conn\w*|connection)$'}
+      raw: {regex: '(?i)(knex|db|database|trx)'}
+  # open redirect (extension: not part of the paper's evaluation)
+  CWE-601:
+    calls: [res.redirect, response.redirect, ctx.redirect, window.location.assign, window.location.replace, location.assign, location.replace]
+    args: {"*": [0, 1]}
+    properties: [window.location, window.location.href, location.href, document.location, document.location.href]
+sanitizers:
+  CWE-022: {regex: '(^|\.)(basename|sanitize\w*|sanitizeFilename)$'}
+  CWE-078: {regex: '(^|\.)(quote|escapeShell\w*|shellescape|sanitize\w*)$'}
+  CWE-079: {regex: '(^|\.)(escape|escapeHtml|encodeURIComponent|encodeURI|sanitize|DOMPurify\.sanitize|xss|filterXSS|he\.encode|textContent)$'}
+  CWE-094: {regex: '(^|\.)(parseInt|parseFloat|Number|JSON\.parse|sanitize\w*)$'}
+  CWE-601: {regex: '(^|\.)(safeRedirect\w*|isSafeUrl|isSafeRedirect|sanitize\w*)$'}
+  CWE-089: {regex: '(^|\.)(parseInt|parseFloat|Number|escape|escapeId|sanitize\w*)$'}
+guards:
+  guard_test: {regex: 'startsWith|relative\(|resolve\(|normalize\(|realpath|\.test\(|\.match\(|includes\(|indexOf\(|"\.\."|''\.\.'''}
+  exits: [throw_statement, return_statement]
+  exit_calls: {regex: '(^|\.)(next|status|sendStatus|exit|process\.exit)$'}
