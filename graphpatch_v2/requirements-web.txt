@@ -1,0 +1,11 @@
+javalang
+networkx
+PyYAML
+tree-sitter
+tree-sitter-python
+tree-sitter-javascript
+tree-sitter-java
+requests
+fastapi
+uvicorn
+python-multipart
