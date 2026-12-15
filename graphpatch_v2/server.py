@@ -1189,13 +1189,14 @@ def main():
     import uvicorn
 
     ap = argparse.ArgumentParser(prog="graphpatch_v2.server")
-    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
+    ap.add_argument("--host", default=os.environ.get("GP_HOST", "127.0.0.1"))
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
     if not a.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(f"http://localhost:{a.port}")).start()
     print(f"GraphPatch {VERSION} is running at http://localhost:{a.port}  (Ctrl+C to stop)")
-    uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
+    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
 
 if __name__ == "__main__":
